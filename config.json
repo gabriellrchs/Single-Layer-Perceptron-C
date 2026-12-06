@@ -1,0 +1,29 @@
+{
+  "random_seed": 42,
+  "n_splits": 10,
+  "synthetic_dataset": {
+    "name": "sintetica_2d_linear",
+    "n_samples": 400,
+    "centers": [[-2.5, -2.5], [2.5, 2.5]],
+    "cluster_std": 0.75
+  },
+  "uci_dataset": {
+    "name": "uci_pima_diabetes_8d",
+    "url": "https://raw.githubusercontent.com/jbrownlee/Datasets/master/pima-indians-diabetes.data.csv",
+    "columns": [
+      "pregnancies",
+      "glucose",
+      "blood_pressure",
+      "skin_thickness",
+      "insulin",
+      "bmi",
+      "diabetes_pedigree",
+      "age",
+      "class"
+    ]
+  },
+  "paths": {
+    "raw_dir": "data/raw",
+    "processed_dir": "data/processed"
+  }
+}

@@ -1,0 +1,126 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "perceptron.h"
+
+// Função auxiliar para buscar n_samples e n_features de um arquivo no metadata.txt
+int get_metadata_info(const char *meta_path, const char *target_filename, int *n_samples, int *n_features) {
+    FILE *fp = fopen(meta_path, "r");
+    if (!fp) {
+        fprintf(stderr, "Erro ao abrir metadata: %s\n", meta_path);
+        return 0;
+    }
+
+    char filename[128];
+    int rows, cols;
+
+    // Lê cada linha no formato: nome_arquivo,linhas,colunas
+    while (fscanf(fp, "%127[^,],%d,%d\n", filename, &rows, &cols) == 3) {
+        if (strcmp(filename, target_filename) == 0) {
+            *n_samples = rows;
+            *n_features = cols;
+            fclose(fp);
+            return 1;
+        }
+    }
+
+    fclose(fp);
+    fprintf(stderr, "Arquivo %s nao encontrado em %s\n", target_filename, meta_path);
+    return 0;
+}
+
+// Executa os 10 folds e diferentes taxas de aprendizado para uma base de dados
+void run_experiment_suite(const char *dataset_name, int n_folds, const double *learning_rates, int n_lrs, int max_epochs) {
+    char meta_path[256];
+    snprintf(meta_path, sizeof(meta_path), "data/processed/%s/metadata.txt", dataset_name);
+
+    char summary_path[256];
+    snprintf(summary_path, sizeof(summary_path), "results/%s/summary_models.csv", dataset_name);
+    FILE *sum_fp = fopen(summary_path, "w");
+    if (!sum_fp) {
+        fprintf(stderr, "Erro ao criar arquivo de resumo: %s (verifique se a pasta results/%s existe)\n", summary_path, dataset_name);
+        return;
+    }
+
+    // Cabeçalho do arquivo de resumo de modelos treinados
+    fprintf(sum_fp, "learning_rate,fold,epochs_run,bias,weights\n");
+
+    printf("\n====================================================\n");
+    printf("INICIANDO EXPERIMENTOS: %s\n", dataset_name);
+    printf("====================================================\n");
+
+    for (int lr_idx = 0; lr_idx < n_lrs; lr_idx++) {
+        double lr = learning_rates[lr_idx];
+        printf("\n--- Taxa de Aprendizado (eta) = %.4f ---\n", lr);
+
+        for (int fold = 0; fold < n_folds; fold++) {
+            char train_file[64], test_file[64];
+            snprintf(train_file, sizeof(train_file), "fold_%d_train.csv", fold);
+            snprintf(test_file, sizeof(test_file), "fold_%d_test.csv", fold);
+
+            int train_samples, test_samples, n_features;
+            if (!get_metadata_info(meta_path, train_file, &train_samples, &n_features) ||
+                !get_metadata_info(meta_path, test_file, &test_samples, &n_features)) {
+                fclose(sum_fp);
+                return;
+            }
+
+            char train_path[256], test_path[256];
+            snprintf(train_path, sizeof(train_path), "data/processed/%s/%s", dataset_name, train_file);
+            snprintf(test_path, sizeof(test_path), "data/processed/%s/%s", dataset_name, test_file);
+
+            // 1. Carrega os dados do fold
+            Dataset *train_data = load_csv_dataset(train_path, train_samples, n_features);
+            Dataset *test_data = load_csv_dataset(test_path, test_samples, n_features);
+            if (!train_data || !test_data) {
+                free_dataset(train_data);
+                free_dataset(test_data);
+                fclose(sum_fp);
+                return;
+            }
+
+            // 2. Cria e treina o Perceptron (w(0) = 0)
+            Perceptron *model = create_perceptron(n_features, lr, max_epochs);
+
+            char error_log_path[256];
+            snprintf(error_log_path, sizeof(error_log_path), "results/%s/errors_lr%.4f_fold%d.csv", dataset_name, lr, fold);
+            train_perceptron(model, train_data, error_log_path);
+
+            // 3. Avalia no conjunto de teste e salva as predições
+            char pred_out_path[256];
+            snprintf(pred_out_path, sizeof(pred_out_path), "results/%s/preds_lr%.4f_fold%d.csv", dataset_name, lr, fold);
+            evaluate_and_save(model, test_data, pred_out_path);
+
+            // 4. Registra resumo (épocas rodadas, bias e pesos separados por ';')
+            fprintf(sum_fp, "%.4f,%d,%d,%.6f,", lr, fold, model->epochs_run, model->bias);
+            for (int j = 0; j < n_features; j++) {
+                fprintf(sum_fp, "%.6f%s", model->weights[j], (j < n_features - 1) ? ";" : "\n");
+            }
+
+            printf("Fold %d | Epocas: %4d | Bias: %7.4f\n", fold, model->epochs_run, model->bias);
+
+            // 5. Libera memória da iteração
+            free_perceptron(model);
+            free_dataset(train_data);
+            free_dataset(test_data);
+        }
+    }
+
+    fclose(sum_fp);
+}
+
+int main() {
+    int n_folds = 10;
+    int max_epochs = 1000;
+    double learning_rates[] = {0.001, 0.01, 0.1};
+    int n_lrs = 3;
+
+    // Experimento 1: Base Sintética 2D Linearmente Separável
+    run_experiment_suite("sintetica_2d_linear", n_folds, learning_rates, n_lrs, max_epochs);
+
+    // Experimento 2: Base Real UCI Banknote Authentication (4D Não-Linearmente Separável)
+    run_experiment_suite("uci_pima_diabetes_8d", n_folds, learning_rates, n_lrs, max_epochs);
+
+    printf("\nTodos os experimentos concluidos com sucesso!\n");
+    return 0;
+}
