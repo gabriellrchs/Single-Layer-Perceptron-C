@@ -1,0 +1,23 @@
+# Material da apresentação (slides, imagens e instruções do vídeo) — não versionado
+paper/
+
+# Executáveis gerados na compilação do C
+*.exe
+perceptron
+*.o
+
+# Cache do Python
+__pycache__/
+*.py[cod]
+
+# Ambientes virtuais e variáveis locais
+.venv/
+venv/
+.env
+
+# Arquivos de editor / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+~$*.pptx

@@ -1,9 +1,29 @@
+"""Etapa de extração (E do ETL): obtém as bases de dados brutas.
+
+Gera a base sintética 2D com ``make_blobs`` e baixa a base real
+Pima Indians Diabetes, salvando ambas em ``data/raw/``.
+"""
 import os
 import requests
 import pandas as pd
 from sklearn.datasets import make_blobs
 
 def extract_synthetic_2d(cfg: dict, raw_dir: str) -> pd.DataFrame:
+    """Gera a base sintética 2D linearmente separável e a salva em CSV.
+
+    Usa ``sklearn.datasets.make_blobs`` com os centros, o desvio padrão e a
+    quantidade de amostras definidos em ``config.json``. O arquivo é salvo
+    como ``<raw_dir>/<nome>_raw.csv``, com cabeçalho ``x1,x2,target``.
+
+    Args:
+        cfg: Configuração lida do ``config.json``. Usa as chaves
+            ``synthetic_dataset`` (``name``, ``n_samples``, ``centers``,
+            ``cluster_std``) e ``random_seed``.
+        raw_dir: Pasta onde o CSV bruto será gravado (criada se não existir).
+
+    Returns:
+        DataFrame com as colunas ``x1``, ``x2`` e ``target`` (classes 0 e 1).
+    """
     syn_cfg = cfg["synthetic_dataset"]
 
     X, y = make_blobs(
@@ -24,6 +44,25 @@ def extract_synthetic_2d(cfg: dict, raw_dir: str) -> pd.DataFrame:
     return df
 
 def extract_uci_dataset(cfg: dict, raw_dir: str) -> pd.DataFrame:
+    """Baixa a base real (Pima Indians Diabetes) e a salva em CSV.
+
+    Faz o download da URL definida em ``config.json``, grava o arquivo
+    original em ``<raw_dir>/<nome>_raw.csv`` e o lê com os nomes de coluna
+    configurados, renomeando a coluna ``class`` para ``target``.
+
+    Args:
+        cfg: Configuração lida do ``config.json``. Usa a chave
+            ``uci_dataset`` (``name``, ``url``, ``columns``).
+        raw_dir: Pasta onde o CSV bruto será gravado (criada se não existir).
+
+    Returns:
+        DataFrame com os 8 atributos clínicos e a coluna ``target``
+        (0 = negativo, 1 = positivo).
+
+    Raises:
+        requests.HTTPError: Se o download retornar status de erro.
+        requests.RequestException: Se a conexão falhar ou passar de 15 s.
+    """
     uci_cfg = cfg["uci_dataset"]
 
     os.makedirs(raw_dir, exist_ok=True)

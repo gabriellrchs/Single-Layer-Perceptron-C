@@ -1,9 +1,30 @@
+/**
+ * @file main.c
+ * @brief Ponto de entrada: executa todos os experimentos do Perceptron.
+ *
+ * Para cada base de dados, treina e avalia um Perceptron em cada um dos
+ * 10 folds e para cada taxa de aprendizado η ∈ {0.001, 0.01, 0.1}.
+ * Deve ser executado a partir da raiz do projeto, pois usa os caminhos
+ * relativos data/processed/<base>/ e results/<base>/.
+ */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "perceptron.h"
 
-// Função auxiliar para buscar n_samples e n_features de um arquivo no metadata.txt
+/**
+ * @brief Busca no metadata.txt as dimensões de um arquivo de fold.
+ *
+ * O metadata.txt (gerado pelo ETL) tem uma linha por arquivo no formato
+ * "nome_arquivo,linhas,colunas", onde colunas é o número de atributos.
+ *
+ * @param meta_path       Caminho do metadata.txt da base.
+ * @param target_filename Nome do arquivo procurado (ex.: "fold_0_train.csv").
+ * @param n_samples       [saída] Recebe o número de amostras do arquivo.
+ * @param n_features      [saída] Recebe o número de atributos por amostra.
+ * @return 1 se o arquivo foi encontrado; 0 se o metadata não abriu ou o
+ *         arquivo não consta nele (mensagem de erro em stderr).
+ */
 int get_metadata_info(const char *meta_path, const char *target_filename, int *n_samples, int *n_features) {
     FILE *fp = fopen(meta_path, "r");
     if (!fp) {
@@ -29,7 +50,24 @@ int get_metadata_info(const char *meta_path, const char *target_filename, int *n
     return 0;
 }
 
-// Executa os 10 folds e diferentes taxas de aprendizado para uma base de dados
+/**
+ * @brief Executa a validação cruzada completa de uma base de dados.
+ *
+ * Para cada taxa de aprendizado e cada fold: carrega treino e teste,
+ * cria um Perceptron com w(0) = 0, treina, avalia no teste e libera a
+ * memória. Arquivos gerados em results/<dataset_name>/:
+ * - errors_lr<η>_fold<k>.csv : erros de treino por época;
+ * - preds_lr<η>_fold<k>.csv  : y real, y previsto e potencial u no teste;
+ * - summary_models.csv       : épocas executadas, viés e pesos finais.
+ *
+ * @param dataset_name   Nome da base (subpasta em data/processed/ e results/).
+ * @param n_folds        Número de folds da validação cruzada.
+ * @param learning_rates Vetor com as taxas de aprendizado a testar.
+ * @param n_lrs          Quantidade de elementos em @p learning_rates.
+ * @param max_epochs     Limite de épocas de treinamento por modelo.
+ * @return Nada. Em caso de erro de leitura ou escrita, imprime a mensagem
+ *         em stderr e interrompe a base atual.
+ */
 void run_experiment_suite(const char *dataset_name, int n_folds, const double *learning_rates, int n_lrs, int max_epochs) {
     char meta_path[256];
     snprintf(meta_path, sizeof(meta_path), "data/processed/%s/metadata.txt", dataset_name);
@@ -58,6 +96,7 @@ void run_experiment_suite(const char *dataset_name, int n_folds, const double *l
             snprintf(train_file, sizeof(train_file), "fold_%d_train.csv", fold);
             snprintf(test_file, sizeof(test_file), "fold_%d_test.csv", fold);
 
+            // Dimensões de cada arquivo vêm do metadata.txt (leitura segura em C)
             int train_samples, test_samples, n_features;
             if (!get_metadata_info(meta_path, train_file, &train_samples, &n_features) ||
                 !get_metadata_info(meta_path, test_file, &test_samples, &n_features)) {
@@ -79,7 +118,7 @@ void run_experiment_suite(const char *dataset_name, int n_folds, const double *l
                 return;
             }
 
-            // 2. Cria e treina o Perceptron (w(0) = 0)
+            // 2. Cria e treina o Perceptron (w(0) = 0, b(0) = 0)
             Perceptron *model = create_perceptron(n_features, lr, max_epochs);
 
             char error_log_path[256];
@@ -109,6 +148,14 @@ void run_experiment_suite(const char *dataset_name, int n_folds, const double *l
     fclose(sum_fp);
 }
 
+/**
+ * @brief Executa os experimentos nas duas bases de dados.
+ *
+ * Configuração: 10 folds, até 1000 épocas e η ∈ {0.001, 0.01, 0.1}.
+ *
+ * @return 0 ao terminar (erros de leitura e escrita são reportados em
+ *         stderr por run_experiment_suite()).
+ */
 int main() {
     int n_folds = 10;
     int max_epochs = 1000;
@@ -118,7 +165,7 @@ int main() {
     // Experimento 1: Base Sintética 2D Linearmente Separável
     run_experiment_suite("sintetica_2d_linear", n_folds, learning_rates, n_lrs, max_epochs);
 
-    // Experimento 2: Base Real UCI Banknote Authentication (4D Não-Linearmente Separável)
+    // Experimento 2: Base Real UCI Pima Indians Diabetes (8D, Não-Linearmente Separável)
     run_experiment_suite("uci_pima_diabetes_8d", n_folds, learning_rates, n_lrs, max_epochs);
 
     printf("\nTodos os experimentos concluidos com sucesso!\n");

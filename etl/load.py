@@ -1,6 +1,22 @@
+"""Etapa de carga (L do ETL): exporta os folds em formato legível pelo C."""
 import os
 
 def load_folds_for_c(folds_data: list[dict], dataset_name: str, processed_dir: str) -> None:
+    """Salva os folds em CSV sem cabeçalho e gera o ``metadata.txt``.
+
+    Para cada fold grava ``fold_<k>_train.csv`` e ``fold_<k>_test.csv``
+    (apenas números separados por vírgula, 6 casas decimais, classe na
+    última coluna). O ``metadata.txt`` lista ``nome_arquivo,linhas,atributos``
+    de cada arquivo, para o programa em C alocar a memória exata.
+
+    Args:
+        folds_data: Lista de folds retornada por ``transform_and_split``.
+        dataset_name: Nome da base; vira a subpasta de saída.
+        processed_dir: Pasta raiz dos dados processados (ex.: ``data/processed``).
+
+    Returns:
+        None. Os arquivos são gravados em ``<processed_dir>/<dataset_name>/``.
+    """
     out_dir = os.path.join(processed_dir, dataset_name)
     os.makedirs(out_dir, exist_ok=True)
 

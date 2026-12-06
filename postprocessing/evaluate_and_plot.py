@@ -1,3 +1,13 @@
+"""Pós-processamento: métricas de classificação e figuras dos experimentos.
+
+Lê as predições e os logs gerados pelo programa em C (``results/``),
+calcula as métricas médias nos 10 folds e salva as figuras em
+``results/figures/``.
+
+Uso (a partir da raiz do projeto)::
+
+    python postprocessing/evaluate_and_plot.py
+"""
 import os
 import numpy as np
 import pandas as pd
@@ -23,7 +33,23 @@ plt.rcParams.update({
 
 
 def evaluate_dataset(dataset_name: str, learning_rates: list[float], n_folds: int) -> pd.DataFrame:
-    """Calcula métricas por fold e agrega média e desvio padrão."""
+    """Calcula as métricas por fold e agrega média e desvio padrão.
+
+    Para cada taxa de aprendizado, lê ``preds_lr<η>_fold<k>.csv`` de cada
+    fold e calcula acurácia, precisão, recall e F1 (classe positiva = +1)
+    e a AUC-ROC a partir do potencial contínuo ``u`` (``score_u``).
+
+    Args:
+        dataset_name: Nome da base (subpasta em ``results/``).
+        learning_rates: Taxas de aprendizado avaliadas.
+        n_folds: Número de folds da validação cruzada.
+
+    Returns:
+        DataFrame com uma linha por taxa de aprendizado e as colunas
+        ``Dataset``, ``Learning_Rate``, ``Epochs_Mean``, ``Accuracy``,
+        ``Precision``, ``Recall``, ``F1_Score`` e ``AUC_ROC`` (formatadas
+        como "média ± desvio").
+    """
     summary_df = pd.read_csv(f"results/{dataset_name}/summary_models.csv")
     records = []
 
@@ -62,7 +88,18 @@ def evaluate_dataset(dataset_name: str, learning_rates: list[float], n_folds: in
 
 
 def plot_convergence(lr: float, out_dir: str) -> None:
-    """Plota evolução de erros por época (Sintética 2D vs UCI 4D no Fold 0)."""
+    """Plota os erros de treino por época das duas bases (fold 0).
+
+    Gera ``fig1_convergence.png`` com dois painéis: Sintética 2D e
+    UCI Pima Diabetes 8D.
+
+    Args:
+        lr: Taxa de aprendizado cujos logs serão usados.
+        out_dir: Pasta onde a figura será salva.
+
+    Returns:
+        None.
+    """
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
 
     # 1. Base Sintética 2D
@@ -74,7 +111,7 @@ def plot_convergence(lr: float, out_dir: str) -> None:
     axes[0].set_xticks(df_syn["epoch"])
     axes[0].grid(True, linestyle="--", alpha=0.5)
 
-    # 2. Base Real UCI 4D (primeiras 100 épocas para visualização nítida + linha geral)
+    # 2. Base Real UCI Pima Diabetes 8D (todas as épocas)
     df_uci = pd.read_csv(f"results/uci_pima_diabetes_8d/errors_lr{lr:.4f}_fold0.csv")
     axes[1].plot(df_uci["epoch"], df_uci["errors"], color="#d62728", linewidth=1, alpha=0.85)
     axes[1].set_title("Base UCI Pima Diabetes 8D (Não-Linearmente Separável)")
@@ -88,7 +125,18 @@ def plot_convergence(lr: float, out_dir: str) -> None:
 
 
 def plot_decision_boundary_2d(lr: float, out_dir: str) -> None:
-    """Plota os pontos 2D e a fronteira linear aprendida pelo Perceptron no Fold 0."""
+    """Plota os pontos de teste 2D e a reta de decisão aprendida (fold 0).
+
+    A reta é w1·x1 + w2·x2 + b = 0, com os pesos lidos de
+    ``summary_models.csv``. Gera ``fig2_decision_boundary_2d.png``.
+
+    Args:
+        lr: Taxa de aprendizado do modelo a ser plotado.
+        out_dir: Pasta onde a figura será salva.
+
+    Returns:
+        None.
+    """
     test_df = pd.read_csv("data/processed/sintetica_2d_linear/fold_0_test.csv", header=None, names=["x1", "x2", "y"])
     summary_df = pd.read_csv("results/sintetica_2d_linear/summary_models.csv")
 
@@ -129,7 +177,22 @@ def plot_confusion_matrix_dataset(
     n_folds: int,
     out_path: str,
 ) -> None:
-    """Gera a Matriz de Confusão agregada dos 10 folds para uma base específica."""
+    """Gera a matriz de confusão agregada dos folds de uma base.
+
+    Junta as predições de teste de todos os folds e plota a matriz
+    (linhas = classe real, colunas = classe prevista, ordem [-1, +1]).
+
+    Args:
+        dataset_name: Nome da base (subpasta em ``results/``).
+        title: Título exibido na figura.
+        class_labels: Rótulos das classes -1 e +1, nessa ordem.
+        lr: Taxa de aprendizado cujas predições serão usadas.
+        n_folds: Número de folds a agregar.
+        out_path: Caminho completo do PNG de saída.
+
+    Returns:
+        None.
+    """
     all_true, all_pred = [], []
     for fold in range(n_folds):
         df_pred = pd.read_csv(f"results/{dataset_name}/preds_lr{lr:.4f}_fold{fold}.csv")
@@ -149,7 +212,20 @@ def plot_confusion_matrix_dataset(
     plt.close()
 
 def plot_roc_curves(lr: float, n_folds: int, out_dir: str) -> None:
-    """Plota Curva ROC média com desvio padrão entre os 10 folds para ambas as bases."""
+    """Plota a curva ROC média (± 1 desvio padrão) das duas bases.
+
+    As curvas de cada fold são interpoladas em uma grade comum de FPR e
+    então promediadas. Usa o potencial ``u`` como escore. Gera
+    ``fig4_roc_curves.png``.
+
+    Args:
+        lr: Taxa de aprendizado cujas predições serão usadas.
+        n_folds: Número de folds.
+        out_dir: Pasta onde a figura será salva.
+
+    Returns:
+        None.
+    """
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
     datasets = [
         ("sintetica_2d_linear", "Sintética 2D"),
@@ -200,6 +276,14 @@ def plot_roc_curves(lr: float, n_folds: int, out_dir: str) -> None:
 
 
 def main():
+    """Calcula todas as métricas e gera todas as figuras.
+
+    Salva ``results/metrics_summary.csv`` e as figuras em
+    ``results/figures/`` (η = 0,01 como referência dos gráficos).
+
+    Returns:
+        None.
+    """
     learning_rates = [0.001, 0.01, 0.1]
     n_folds = 10
     figures_dir = "results/figures"
