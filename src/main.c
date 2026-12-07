@@ -2,7 +2,7 @@
  * @file main.c
  * @brief Ponto de entrada: executa todos os experimentos do Perceptron.
  *
- * Para cada base de dados, treina e avalia um Perceptron em cada um dos
+ * Para cada uma das quatro bases, treina e avalia um Perceptron em cada um dos
  * 10 folds e para cada taxa de aprendizado η ∈ {0.001, 0.01, 0.1}.
  * Deve ser executado a partir da raiz do projeto, pois usa os caminhos
  * relativos data/processed/<base>/ e results/<base>/.
@@ -149,9 +149,10 @@ void run_experiment_suite(const char *dataset_name, int n_folds, const double *l
 }
 
 /**
- * @brief Executa os experimentos nas duas bases de dados.
+ * @brief Executa os experimentos nas quatro bases de dados.
  *
  * Configuração: 10 folds, até 1000 épocas e η ∈ {0.001, 0.01, 0.1}.
+ * Total: 4 bases × 3 taxas × 10 folds = 120 modelos treinados.
  *
  * @return 0 ao terminar (erros de leitura e escrita são reportados em
  *         stderr por run_experiment_suite()).
@@ -167,6 +168,13 @@ int main() {
 
     // Experimento 2: Base Real UCI Pima Indians Diabetes (8D, Não-Linearmente Separável)
     run_experiment_suite("uci_pima_diabetes_8d", n_folds, learning_rates, n_lrs, max_epochs);
+
+    // Experimento 3: Base Sintética 2D Sobreposta e Balanceada (200/200)
+    run_experiment_suite("sintetica_2d_sobreposta", n_folds, learning_rates, n_lrs, max_epochs);
+
+    // Experimento 4: Base Sintética 2D Sobreposta e Desbalanceada (360/40)
+    // Mesmos centros e desvio do Experimento 3: só a proporção das classes muda
+    run_experiment_suite("sintetica_2d_desbalanceada", n_folds, learning_rates, n_lrs, max_epochs);
 
     printf("\nTodos os experimentos concluidos com sucesso!\n");
     return 0;

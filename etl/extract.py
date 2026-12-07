@@ -1,30 +1,39 @@
 """Etapa de extração (E do ETL): obtém as bases de dados brutas.
 
-Gera a base sintética 2D com ``make_blobs`` e baixa a base real
-Pima Indians Diabetes, salvando ambas em ``data/raw/``.
+Gera as bases sintéticas 2D com ``make_blobs`` e baixa a base real
+Pima Indians Diabetes, salvando todas em ``data/raw/``.
 """
 import os
 import requests
 import pandas as pd
 from sklearn.datasets import make_blobs
 
-def extract_synthetic_2d(cfg: dict, raw_dir: str) -> pd.DataFrame:
-    """Gera a base sintética 2D linearmente separável e a salva em CSV.
+def extract_synthetic_2d(cfg: dict, raw_dir: str, dataset_key: str = "synthetic_dataset") -> pd.DataFrame:
+    """Gera uma base sintética 2D com ``make_blobs`` e a salva em CSV.
 
     Usa ``sklearn.datasets.make_blobs`` com os centros, o desvio padrão e a
     quantidade de amostras definidos em ``config.json``. O arquivo é salvo
     como ``<raw_dir>/<nome>_raw.csv``, com cabeçalho ``x1,x2,target``.
 
+    ``n_samples`` pode ser um inteiro (total, dividido igualmente entre as
+    classes) ou uma lista com a quantidade de cada classe, por exemplo
+    ``[360, 40]`` para uma base desbalanceada 90/10.
+
     Args:
-        cfg: Configuração lida do ``config.json``. Usa as chaves
-            ``synthetic_dataset`` (``name``, ``n_samples``, ``centers``,
-            ``cluster_std``) e ``random_seed``.
+        cfg: Configuração lida do ``config.json``. Usa ``random_seed`` e a
+            seção indicada por ``dataset_key`` (``name``, ``n_samples``,
+            ``centers``, ``cluster_std``).
         raw_dir: Pasta onde o CSV bruto será gravado (criada se não existir).
+        dataset_key: Chave da seção da base no ``config.json``. Opções:
+            ``synthetic_dataset`` (separável), ``synthetic_overlap_dataset``
+            (sobreposta, 50/50) e ``synthetic_imbalanced_dataset``
+            (sobreposta, 90/10).
 
     Returns:
-        DataFrame com as colunas ``x1``, ``x2`` e ``target`` (classes 0 e 1).
+        DataFrame com as colunas ``x1``, ``x2`` e ``target`` (classes 0 e 1,
+        na ordem dos centros).
     """
-    syn_cfg = cfg["synthetic_dataset"]
+    syn_cfg = cfg[dataset_key]
 
     X, y = make_blobs(
         n_samples= syn_cfg["n_samples"],

@@ -7,6 +7,18 @@
     "centers": [[-2.5, -2.5], [2.5, 2.5]],
     "cluster_std": 0.75
   },
+  "synthetic_overlap_dataset": {
+    "name": "sintetica_2d_sobreposta",
+    "n_samples": [200, 200],
+    "centers": [[-1.0, -1.0], [1.0, 1.0]],
+    "cluster_std": 1.0
+  },
+  "synthetic_imbalanced_dataset": {
+    "name": "sintetica_2d_desbalanceada",
+    "n_samples": [360, 40],
+    "centers": [[-1.0, -1.0], [1.0, 1.0]],
+    "cluster_std": 1.0
+  },
   "uci_dataset": {
     "name": "uci_pima_diabetes_8d",
     "url": "https://raw.githubusercontent.com/jbrownlee/Datasets/master/pima-indians-diabetes.data.csv",

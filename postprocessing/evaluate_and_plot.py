@@ -1,7 +1,7 @@
 """Pós-processamento: métricas de classificação e figuras dos experimentos.
 
 Lê as predições e os logs gerados pelo programa em C (``results/``),
-calcula as métricas médias nos 10 folds e salva as figuras em
+calcula as métricas médias nos 10 folds das quatro bases e salva as figuras em
 ``results/figures/``.
 
 Uso (a partir da raiz do projeto)::
@@ -211,6 +211,44 @@ def plot_confusion_matrix_dataset(
     plt.savefig(out_path, bbox_inches="tight")
     plt.close()
 
+def plot_overlap_datasets(out_dir: str) -> None:
+    """Plota lado a lado as bases sobreposta balanceada e desbalanceada.
+
+    Usa os dados brutos de ``data/raw/``. As duas bases têm os mesmos
+    centros e desvio padrão; só a proporção das classes muda (200/200 e
+    360/40). Gera ``fig5_bases_sobrepostas.png``.
+
+    Args:
+        out_dir: Pasta onde a figura será salva.
+
+    Returns:
+        None.
+    """
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.6), sharex=True, sharey=True)
+    datasets = [
+        ("sintetica_2d_sobreposta", "Sobreposta Balanceada (200 / 200)"),
+        ("sintetica_2d_desbalanceada", "Sobreposta Desbalanceada (360 / 40)"),
+    ]
+
+    for idx, (ds_name, title) in enumerate(datasets):
+        df_raw = pd.read_csv(f"data/raw/{ds_name}_raw.csv")
+        class_neg = df_raw[df_raw["target"] == 0]
+        class_pos = df_raw[df_raw["target"] == 1]
+
+        axes[idx].scatter(class_neg["x1"], class_neg["x2"], color="#1f77b4", label="Classe -1", edgecolors="k", s=30)
+        axes[idx].scatter(class_pos["x1"], class_pos["x2"], color="#ff7f0e", marker="s", label="Classe +1", edgecolors="k", s=30)
+        axes[idx].set_title(title)
+        axes[idx].set_xlabel("Atributo x1")
+        axes[idx].grid(True, linestyle="--", alpha=0.5)
+        axes[idx].legend(loc="upper left", fontsize=9)
+
+    axes[0].set_ylabel("Atributo x2")
+
+    plt.tight_layout()
+    plt.savefig(os.path.join(out_dir, "fig5_bases_sobrepostas.png"))
+    plt.close()
+
+
 def plot_roc_curves(lr: float, n_folds: int, out_dir: str) -> None:
     """Plota a curva ROC média (± 1 desvio padrão) das duas bases.
 
@@ -276,7 +314,7 @@ def plot_roc_curves(lr: float, n_folds: int, out_dir: str) -> None:
 
 
 def main():
-    """Calcula todas as métricas e gera todas as figuras.
+    """Calcula as métricas das quatro bases e gera todas as figuras.
 
     Salva ``results/metrics_summary.csv`` e as figuras em
     ``results/figures/`` (η = 0,01 como referência dos gráficos).
@@ -292,7 +330,9 @@ def main():
     # 1. Calcula tabelas de métricas
     df_res_syn = evaluate_dataset("sintetica_2d_linear", learning_rates, n_folds)
     df_res_uci = evaluate_dataset("uci_pima_diabetes_8d", learning_rates, n_folds)
-    full_summary = pd.concat([df_res_syn, df_res_uci], ignore_index=True)
+    df_res_ovl = evaluate_dataset("sintetica_2d_sobreposta", learning_rates, n_folds)
+    df_res_imb = evaluate_dataset("sintetica_2d_desbalanceada", learning_rates, n_folds)
+    full_summary = pd.concat([df_res_syn, df_res_uci, df_res_ovl, df_res_imb], ignore_index=True)
 
     print("\n================ RESUMO DAS MÉTRICAS (10-FOLD CV) ================\n")
     print(full_summary.to_string(index=False))
@@ -322,6 +362,27 @@ def main():
     )
 
     plot_roc_curves(ref_lr, n_folds, figures_dir)
+
+    # 3. Experimento de desbalanceamento: mesmas distribuições, proporções 50/50 e 90/10
+    plot_overlap_datasets(figures_dir)
+
+    plot_confusion_matrix_dataset(
+        dataset_name="sintetica_2d_sobreposta",
+        title="Matriz de Confusão — Sobreposta 200/200",
+        class_labels=["Classe -1", "Classe +1"],
+        lr=ref_lr,
+        n_folds=n_folds,
+        out_path=os.path.join(figures_dir, "fig6a_confusion_matrix_sobreposta.png"),
+    )
+
+    plot_confusion_matrix_dataset(
+        dataset_name="sintetica_2d_desbalanceada",
+        title="Matriz de Confusão — Desbalanceada 360/40",
+        class_labels=["Classe -1", "Classe +1"],
+        lr=ref_lr,
+        n_folds=n_folds,
+        out_path=os.path.join(figures_dir, "fig6b_confusion_matrix_desbalanceada.png"),
+    )
 
     print(f"\nGráficos salvos com sucesso em: {figures_dir}/")
 
